@@ -5,6 +5,7 @@ import ExcelJS from 'exceljs';
 import mongoose from 'mongoose';
 import { createAIService } from '../controllers/aiServiceController.js';
 import AIService from '../models/AIService.js';
+import Provider from '../models/Provider.js';
 import SystemSetting from '../models/SystemSetting.js';
 import { buildDownloadQuery } from '../controllers/reportController.js';
 import {
@@ -12,6 +13,7 @@ import {
   exportReportCsv,
   exportReportExcel,
   exportReportPdf,
+  generateReportData,
 } from '../services/reportService.js';
 
 test('accepts a manually entered AI service without linked farmer or animal profiles', async () => {
@@ -165,6 +167,7 @@ test('exports AI service dates in BS and leaves optional dates empty', () => {
   assert.match(csv, /कृत्रिम गर्भाधान मिति/);
   assert.match(csv, /2082\/01\/01/);
   assert.match(csv, /4 years \/ 2nd lactation/);
+  assert.match(csv, /१,Test Farmer,"Ward 1, Phidim",१,/);
 });
 
 test('exports the monthly office report as a Nepali workbook and PDF', async () => {
@@ -206,6 +209,8 @@ test('exports the monthly office report as a Nepali workbook and PDF', async () 
   assert.equal(reportSheet.getCell('A4').value, 'मासिक कृत्रिम गर्भाधान प्रगति रिपोर्टिङ');
   assert.equal(reportSheet.getCell('A5').value, 'अवधि: बैशाख २०८२ वि.सं.');
   assert.equal(reportSheet.getCell('B8').value, 'परीक्षण कृषक');
+  assert.equal(reportSheet.getCell('C8').value, 'फिदिम');
+  assert.equal(reportSheet.getCell('D8').value, '१');
   assert.ok(reportSheet.getSheetValues().flat().includes('नाम: परीक्षण अधिकारी'));
 
   const progressStream = new PassThrough();
@@ -222,13 +227,13 @@ test('exports the monthly office report as a Nepali workbook and PDF', async () 
     providerProgressRows: [{
       providerName: 'परीक्षण प्राविधिक',
       providerAddress: 'फिदिम',
-      providerWard: 1,
+      providerLicenseNumber: 'LIC-42',
       animals: {
         Cow: { Local: 0, Improved: 1, total: 1 },
         Buffalo: { Local: 0, Improved: 0, total: 0 },
         Goat: { Local: 0, Improved: 0, total: 0 },
       },
-      semen: { Jersey: 1, Holstein: 0, Murrah: 0, Gir: 0, Sahiwal: 0, Other: 0 },
+      semen: { Jersey: 0, Holstein: 0, Murrah: 0, Gir: 0, Sahiwal: 0 },
       total: 1,
     }],
   }, progressStream);
@@ -237,8 +242,16 @@ test('exports the monthly office report as a Nepali workbook and PDF', async () 
   await progressWorkbook.xlsx.load(Buffer.concat(progressChunks));
   const progressSheet = progressWorkbook.getWorksheet('प्राविधिक प्रगति');
   assert.equal(progressSheet.getCell('A4').value, 'कृत्रिम गर्भाधानको प्रगति विवरण');
+  assert.equal(progressSheet.getCell('B6').value, 'कृत्रिम गर्भाधान गर्ने प्राविधिकको नाम');
+  assert.equal(progressSheet.getCell('D6').value, 'इजाजतपत्र नम्बर');
+  assert.equal(progressSheet.getCell('Q6').value, 'प्रयोग गरिएको सिमेन');
+  assert.equal(progressSheet.getCell('V7').value, 'बोयर');
   assert.equal(progressSheet.getCell('B9').value, 'परीक्षण प्राविधिक');
-  assert.equal(progressSheet.getCell('T10').value, '१');
+  assert.equal(progressSheet.getCell('C9').value, 'फिदिम');
+  assert.equal(progressSheet.getCell('D9').value, 'LIC-42');
+  assert.equal(progressSheet.getCell('V9').value, '०');
+  assert.equal(progressSheet.getCell('W9').value, '१');
+  assert.equal(progressSheet.getCell('W10').value, '१');
 
   for (const reportType of ['ai-register', 'ward-summary']) {
     const pdfStream = new PassThrough();
@@ -255,13 +268,13 @@ test('exports the monthly office report as a Nepali workbook and PDF', async () 
       providerProgressRows: [{
         providerName: 'परीक्षण प्राविधिक',
         providerAddress: 'फिदिम',
-        providerWard: 1,
+        providerLicenseNumber: 'LIC-42',
         animals: {
           Cow: { Local: 0, Improved: 1, total: 1 },
           Buffalo: { Local: 0, Improved: 0, total: 0 },
           Goat: { Local: 0, Improved: 0, total: 0 },
         },
-        semen: { Jersey: 1, Holstein: 0, Murrah: 0, Gir: 0, Sahiwal: 0, Other: 0 },
+        semen: { Jersey: 0, Holstein: 0, Murrah: 0, Gir: 0, Sahiwal: 0, Boer: 1 },
         total: 1,
       }],
     }, pdfStream);
@@ -282,4 +295,58 @@ test('exports the monthly office report as a Nepali workbook and PDF', async () 
   exportReportPdf({ ...reportData, reportType: 'ward-summary', records: [], providerProgressRows: [] }, emptyPdfStream);
   await emptyPdfFinished;
   assert.equal(Buffer.concat(emptyPdfChunks).subarray(0, 4).toString(), '%PDF');
+});
+
+test('builds the progress report with provider license and goat Boer counts', async () => {
+  const providerId = new mongoose.Types.ObjectId();
+  const originalFind = AIService.find;
+  const originalProviderFind = Provider.find;
+  const originalSystemSettingFindOne = SystemSetting.findOne;
+
+  AIService.find = () => ({
+    sort: () => ({
+      lean: async () => [{
+        _id: new mongoose.Types.ObjectId(),
+        providerId,
+        providerName: 'परीक्षण प्राविधिक',
+        farmerName: 'परीक्षण कृषक',
+        farmerPhone: '9800000000',
+        farmerWard: 1,
+        animalType: 'Goat',
+        animalBreed: 'बोयर',
+        animalOrigin: 'Improved',
+        semenBreed: 'Other',
+        serviceDate: new Date('2025-04-14T00:00:00.000Z'),
+        serviceCharge: 0,
+      }],
+    }),
+  });
+  Provider.find = () => ({
+    select: () => ({
+      lean: async () => [{
+        _id: providerId,
+        fullName: 'परीक्षण प्राविधिक',
+        permanentAddress: 'फिदिम',
+        licenseNumber: 'LIC-42',
+        isActive: true,
+      }],
+    }),
+  });
+  SystemSetting.findOne = () => ({
+    select: () => ({ lean: async () => null }),
+  });
+
+  try {
+    const report = await generateReportData({ reportType: 'ward-summary' });
+    assert.equal(report.providerProgressRows.length, 1);
+    assert.equal(report.providerProgressRows[0].providerLicenseNumber, 'LIC-42');
+    assert.equal(report.providerProgressRows[0].providerWard, undefined);
+    assert.equal(report.providerProgressRows[0].animals.Goat.total, 1);
+    assert.equal(report.providerProgressRows[0].semen.Boer, 1);
+    assert.equal(report.providerProgressRows[0].semen.Jersey, 0);
+  } finally {
+    AIService.find = originalFind;
+    Provider.find = originalProviderFind;
+    SystemSetting.findOne = originalSystemSettingFindOne;
+  }
 });

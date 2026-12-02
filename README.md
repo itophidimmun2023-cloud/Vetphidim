@@ -17,6 +17,8 @@ Providers can record services for registered or manually entered farmers and ani
 
 The interface opens in Nepali by default. Users can switch to English from the language control; the selection is remembered in the browser. Super Admin reports can be printed or downloaded as Excel, including the Nepali office report layouts.
 
+Providers can also record animal treatments for goats, cattle, buffalo, pigs, dogs, and chickens. Treatment records are attributed to the signed-in provider; Super Admin can generate municipal treatment reports, while providers can generate reports for their own AI and treatment records.
+
 ## Mobile App and Offline Service Entry
 
 The website is an installable Progressive Web App (PWA). On Android, use the header's **Install App** button or the browser's install option. On iPhone or iPad, open the site in Safari, tap **Share**, then choose **Add to Home Screen**. The production site must use HTTPS for installation and offline storage. This provides an app-like install on supported phones; it is not a separately signed Android APK or App Store release.

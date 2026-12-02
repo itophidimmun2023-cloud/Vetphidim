@@ -28,6 +28,8 @@ import ProviderHistoryPage from './pages/admin/ProviderHistoryPage.jsx';
 import ProviderLocationPage from './pages/admin/ProviderLocationPage.jsx';
 import ProviderProfilePage from './pages/admin/ProviderProfilePage.jsx';
 import ProviderServiceFormPage from './pages/admin/ProviderServiceFormPage.jsx';
+import ProviderTreatmentFormPage from './pages/admin/ProviderTreatmentFormPage.jsx';
+import TreatmentReportsPage from './pages/shared/TreatmentReportsPage.jsx';
 
 import FarmerDashboard from './pages/farmer/FarmerDashboard.jsx';
 import FarmerProfilePage from './pages/farmer/FarmerProfilePage.jsx';
@@ -116,6 +118,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/superadmin/treatment-reports"
+                element={
+                  <ProtectedRoute allowedRoles={['superadmin']}>
+                    <TreatmentReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/superadmin/wards"
                 element={
                   <ProtectedRoute allowedRoles={['superadmin']}>
@@ -170,6 +180,30 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
                     <ProviderServiceFormPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/provider/treatment"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <ProviderTreatmentFormPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/provider/reports"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <ReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/provider/treatment-reports"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <TreatmentReportsPage providerMode />
                   </ProtectedRoute>
                 }
               />

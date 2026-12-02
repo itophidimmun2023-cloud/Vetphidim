@@ -19,6 +19,16 @@ const makeFarmerAddress = (farmer) =>
     .filter(Boolean)
     .join(', ');
 
+const breedOptionsByAnimal = {
+  Cow: ['स्थानीय', 'होलेस्टेन', 'जर्सी', 'गिर', 'हरियाना', 'साइवाल'],
+  Buffalo: ['मुर्रा'],
+  Goat: ['बोयर'],
+  Other: ['स्थानीय'],
+};
+const animalColorOptions = ['कालो', 'खैरो', 'माली', 'सेतो', 'दार्मी'];
+const animalName = (type) =>
+  ({ Cow: 'गाई', Buffalo: 'भैंसी', Goat: 'बाख्रा', Other: 'बंगुर' }[type] || 'बंगुर');
+
 export default function ProviderServiceFormPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -111,7 +121,7 @@ export default function ProviderServiceFormPage() {
           ...previous,
           animalType: animal.animalType,
           animalTagNumber: animal.tagNumber || '',
-          animalBreed: animal.breed || '',
+          animalBreed: animal.breed || breedOptionsByAnimal[animal.animalType]?.[0] || '',
           animalAgeLactation: previous.animalAgeLactation || animal.age || '',
           animalColor: previous.animalColor || animal.color || '',
         }));
@@ -187,7 +197,7 @@ export default function ProviderServiceFormPage() {
       animalId,
       animalType: animal?.animalType || 'Cow',
       animalTagNumber: animal?.tagNumber || '',
-      animalBreed: animal?.breed || '',
+      animalBreed: animal?.breed || breedOptionsByAnimal[animal?.animalType || 'Cow']?.[0] || '',
       animalAgeLactation: animal?.age || '',
     }));
   };
@@ -201,7 +211,7 @@ export default function ProviderServiceFormPage() {
     const farmerPhone = selectedFarmer?.mobileNumber || form.farmerPhone.trim();
     const farmerWard = selectedFarmer?.wardNumber || Number(form.farmerWard);
     const animalType = selectedAnimal?.animalType || form.animalType;
-    const animalBreed = selectedAnimal?.breed || form.animalBreed.trim();
+    const animalBreed = form.animalBreed.trim() || selectedAnimal?.breed || '';
 
     if (
       (farmerMode === 'registered' && !form.farmerId) ||
@@ -385,7 +395,7 @@ export default function ProviderServiceFormPage() {
                       <p className="mt-1 text-slate-600">वडा {selectedFarmer.wardNumber}</p>
                     </div>
                     <div>
-                      <label className="mb-1 block font-semibold text-slate-800">ठेगाना *</label>
+                      <label className="mb-1 block font-semibold text-slate-800">ठाउँको नाम *</label>
                       <input
                         type="text"
                         required
@@ -424,7 +434,7 @@ export default function ProviderServiceFormPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-slate-700">ठेगाना *</label>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">ठाउँको नाम *</label>
                   <input
                     required
                     type="text"
@@ -483,11 +493,23 @@ export default function ProviderServiceFormPage() {
                   <div className="grid grid-cols-1 gap-4 rounded-md border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-2">
                     <div>
                       <p className="font-semibold text-slate-800">किसिम</p>
-                      <p className="mt-1 text-slate-600">{selectedAnimal.animalType === 'Cow' ? 'गाई' : selectedAnimal.animalType === 'Buffalo' ? 'भैंसी' : selectedAnimal.animalType === 'Goat' ? 'बाख्रा' : 'अन्य'}</p>
+                      <p className="mt-1 text-slate-600">{animalName(selectedAnimal.animalType)}</p>
                     </div>
                     <div>
-                      <p className="font-semibold text-slate-800">जात</p>
-                      <p className="mt-1 text-slate-600">{selectedAnimal.breed}</p>
+                      <label className="mb-1 block font-semibold text-slate-800">जात *</label>
+                      <select
+                        required
+                        value={form.animalBreed}
+                        onChange={(event) => setForm({ ...form, animalBreed: event.target.value })}
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        {!breedOptionsByAnimal[form.animalType]?.includes(form.animalBreed) && form.animalBreed && (
+                          <option value={form.animalBreed}>{form.animalBreed}</option>
+                        )}
+                        {breedOptionsByAnimal[form.animalType]?.map((breed) => (
+                          <option key={breed} value={breed}>{breed}</option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <p className="font-semibold text-slate-800">नाम / संकेत नं.</p>
@@ -496,7 +518,9 @@ export default function ProviderServiceFormPage() {
                     <div>
                       <label className="mb-1 block font-semibold text-slate-800">वेत / उमेर / वर्ष</label>
                       <input
-                        type="text"
+                        type="number"
+                        min="0"
+                        step="1"
                         value={form.animalAgeLactation}
                         onChange={(event) => setForm({ ...form, animalAgeLactation: event.target.value })}
                         className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
@@ -515,12 +539,14 @@ export default function ProviderServiceFormPage() {
                     </div>
                     <div>
                       <label className="mb-1 block font-semibold text-slate-800">रंग</label>
-                      <input
-                        type="text"
+                      <select
                         value={form.animalColor}
                         onChange={(event) => setForm({ ...form, animalColor: event.target.value })}
                         className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                      />
+                      >
+                        <option value="">रंग छान्नुहोस्</option>
+                        {animalColorOptions.map((color) => <option key={color} value={color}>{color}</option>)}
+                      </select>
                     </div>
                   </div>
                 )}
@@ -531,24 +557,35 @@ export default function ProviderServiceFormPage() {
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">किसिम *</label>
                   <select
                     value={form.animalType}
-                    onChange={(event) => setForm({ ...form, animalType: event.target.value })}
+                    onChange={(event) => {
+                      const animalType = event.target.value;
+                      setForm({
+                        ...form,
+                        animalType,
+                        animalBreed: breedOptionsByAnimal[animalType]?.[0] || '',
+                      });
+                    }}
                     className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
                   >
                     <option value="Cow">गाई</option>
                     <option value="Buffalo">भैंसी</option>
                     <option value="Goat">बाख्रा</option>
-                    <option value="Other">अन्य</option>
+                    <option value="Other">बंगुर</option>
                   </select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">जात *</label>
-                  <input
+                  <select
                     required
-                    type="text"
                     value={form.animalBreed}
                     onChange={(event) => setForm({ ...form, animalBreed: event.target.value })}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">जात छान्नुहोस्</option>
+                    {breedOptionsByAnimal[form.animalType]?.map((breed) => (
+                      <option key={breed} value={breed}>{breed}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">किसिमको अवस्था</label>
@@ -563,12 +600,14 @@ export default function ProviderServiceFormPage() {
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">रंग</label>
-                  <input
-                    type="text"
+                  <select
                     value={form.animalColor}
                     onChange={(event) => setForm({ ...form, animalColor: event.target.value })}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">रंग छान्नुहोस्</option>
+                    {animalColorOptions.map((color) => <option key={color} value={color}>{color}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">नाम / संकेत नं.</label>
@@ -582,10 +621,11 @@ export default function ProviderServiceFormPage() {
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">वेत / उमेर / वर्ष</label>
                   <input
-                    type="text"
+                    type="number"
+                    min="0"
+                    step="1"
                     value={form.animalAgeLactation}
                     onChange={(event) => setForm({ ...form, animalAgeLactation: event.target.value })}
-                    placeholder="e.g., 4 years / 2nd lactation"
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>

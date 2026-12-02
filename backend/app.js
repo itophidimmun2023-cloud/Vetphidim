@@ -12,6 +12,7 @@ import dashboardRoutes from './routes/dashboardRoutes.js';
 import farmerRoutes from './routes/farmerRoutes.js';
 import providerRoutes from './routes/providerRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import treatmentRoutes from './routes/treatmentRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import { ensureInitialWardsAndSettings } from './services/seedWardsService.js';
 import { initSocketIO } from './sockets/socketHandler.js';
@@ -67,6 +68,7 @@ export const createBackendApp = async () => {
   app.use('/api/animals', animalRoutes);
   app.use('/api/bookings', bookingRoutes);
   app.use('/api/ai-services', aiServiceRoutes);
+  app.use('/api/treatments', treatmentRoutes);
   app.use('/api/reports', reportRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api', adminMetaRoutes);

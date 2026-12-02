@@ -16,7 +16,7 @@ const devanagariBoldFontPath = fileURLToPath(
 const nisanaLogoPath = fileURLToPath(new URL('../assets/report-logos/NisanaChap.png', import.meta.url));
 const municipalityLogoPath = fileURLToPath(new URL('../assets/report-logos/PhidimMunicipality.jpg', import.meta.url));
 const nepaliDigits = (value) => String(value ?? '').replace(/[0-9]/g, (digit) => '०१२३४५६७८९'[Number(digit)]);
-const animalNames = { Cow: 'गाई', Buffalo: 'भैंसी', Goat: 'बाख्रा', Other: 'अन्य' };
+const animalNames = { Cow: 'गाई', Buffalo: 'भैंसी', Goat: 'बाख्रा', Other: 'बंगुर' };
 const semenNames = {
   Jersey: 'जर्सी',
   Holstein: 'होलस्टिन',
@@ -163,7 +163,10 @@ export const generateReportData = async (query) => {
     providerMap[r.providerName] = (providerMap[r.providerName] || 0) + 1;
   }
 
-  const animalStats = Object.entries(animalMap).map(([animalType, count]) => ({ animalType, count }));
+  const animalStats = Object.entries(animalMap).map(([animalType, count]) => ({
+    animalType: animalNames[animalType] || animalType,
+    count,
+  }));
   const wardStats = Object.entries(wardMap)
     .map(([ward, count]) => ({ ward, count }))
     .sort((a, b) => Number(a.ward.replace('Ward ', '')) - Number(b.ward.replace('Ward ', '')));
@@ -184,7 +187,7 @@ export const generateReportData = async (query) => {
     'ward-summary': 'कृत्रिम गर्भाधानको प्रगति विवरण',
   };
 
-  const nepaliAnimalNames = { Cow: 'गाई', Buffalo: 'भैंसी', Goat: 'बाख्रा', Other: 'अन्य' };
+  const nepaliAnimalNames = { Cow: 'गाई', Buffalo: 'भैंसी', Goat: 'बाख्रा', Other: 'बंगुर' };
   const providerWardSummary = {};
   const pregnancySummary = { Positive: 0, Negative: 0 };
   for (const r of records) {
@@ -210,19 +213,20 @@ export const generateReportData = async (query) => {
       ...(providerIds.length ? [{ _id: { $in: providerIds } }] : []),
     ],
   })
-    .select('fullName permanentAddress serviceAreaName wardNumber')
+    .select('fullName permanentAddress serviceAreaName licenseNumber')
     .lean();
   const providerProfileMap = new Map(providerProfiles.map((provider) => [provider._id.toString(), provider]));
-  const semenKeys = ['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other'];
+  const semenKeys = ['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer'];
   const providerProgressMap = new Map();
   const createProviderProgressRow = (provider, providerName) => ({
     providerName: providerName || provider.fullName,
     providerAddress: provider.permanentAddress || provider.serviceAreaName || '',
-    providerWard: provider.wardNumber || '',
+    providerLicenseNumber: provider.licenseNumber || '',
     animals: {
       Cow: { Local: 0, Improved: 0, total: 0 },
       Buffalo: { Local: 0, Improved: 0, total: 0 },
       Goat: { Local: 0, Improved: 0, total: 0 },
+      Other: { Local: 0, Improved: 0, total: 0 },
     },
     semen: Object.fromEntries(semenKeys.map((semen) => [semen, 0])),
     total: 0,
@@ -245,8 +249,12 @@ export const generateReportData = async (query) => {
       animal.total += 1;
     }
     const semenValue = String(record.semenBreed || '').toLowerCase();
-    const semenKey = semenKeys.find((semen) => semen !== 'Other' && semenValue.includes(semen.toLowerCase())) || 'Other';
-    row.semen[semenKey] += 1;
+    const isBoerGoat = record.animalType === 'Goat' &&
+      /boer|बोयर/i.test(String(record.animalBreed || ''));
+    const semenKey = isBoerGoat
+      ? 'Boer'
+      : semenKeys.slice(0, -1).find((semen) => semenValue.includes(semen.toLowerCase()));
+    if (semenKey) row.semen[semenKey] += 1;
     row.total += 1;
   }
   const providerProgressRows = [...providerProgressMap.values()].filter((row) => row.total > 0);
@@ -346,12 +354,12 @@ const getRegisterExcelRow = (record, index) => [
 
 const getProviderProgressTotals = (rows) => rows.reduce(
   (totals, row) => {
-    for (const animal of ['Cow', 'Buffalo', 'Goat']) {
+    for (const animal of ['Cow', 'Buffalo', 'Goat', 'Other']) {
       for (const origin of ['Local', 'Improved', 'total']) {
         totals.animals[animal][origin] += Number(row.animals?.[animal]?.[origin]) || 0;
       }
     }
-    for (const semen of ['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other']) {
+    for (const semen of ['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer']) {
       totals.semen[semen] += Number(row.semen?.[semen]) || 0;
     }
     totals.total += Number(row.total) || 0;
@@ -362,8 +370,9 @@ const getProviderProgressTotals = (rows) => rows.reduce(
       Cow: { Local: 0, Improved: 0, total: 0 },
       Buffalo: { Local: 0, Improved: 0, total: 0 },
       Goat: { Local: 0, Improved: 0, total: 0 },
+      Other: { Local: 0, Improved: 0, total: 0 },
     },
-    semen: { Jersey: 0, Holstein: 0, Murrah: 0, Gir: 0, Sahiwal: 0, Other: 0 },
+    semen: { Jersey: 0, Holstein: 0, Murrah: 0, Gir: 0, Sahiwal: 0, Boer: 0 },
     total: 0,
   }
 );
@@ -372,13 +381,13 @@ const getProviderProgressExcelRow = (row, index) => [
   nepaliDigits(index + 1),
   row.providerName || '-',
   row.providerAddress || '-',
-  nepaliDigits(row.providerWard || '-'),
-  ...['Cow', 'Buffalo', 'Goat'].flatMap((animal) => [
+  row.providerLicenseNumber || '-',
+  ...['Cow', 'Buffalo', 'Goat', 'Other'].flatMap((animal) => [
     nepaliDigits(row.animals?.[animal]?.Local || 0),
     nepaliDigits(row.animals?.[animal]?.Improved || 0),
     nepaliDigits(row.animals?.[animal]?.total || 0),
   ]),
-  ...['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other'].map((semen) =>
+  ...['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer'].map((semen) =>
     nepaliDigits(row.semen?.[semen] || 0)
   ),
   nepaliDigits(row.total || 0),
@@ -410,16 +419,20 @@ const styleOfficeExcelSheet = (sheet, columnCount, lastRow, frozenRows) => {
   for (let rowNumber = 1; rowNumber <= lastRow; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
     row.eachCell({ includeEmpty: true }, (cell) => {
-      cell.font = { ...(cell.font || {}), name: 'Noto Sans Devanagari', size: 9 };
+      cell.font = { ...(cell.font || {}), name: 'Noto Sans Devanagari', size: 10 };
       cell.alignment = { ...(cell.alignment || {}), vertical: 'middle', wrapText: true };
     });
   }
   for (let column = 1; column <= columnCount; column += 1) {
     sheet.getColumn(column).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   }
-  for (const rowNumber of [1, 2, 3, 5, 6, 7]) {
+  for (const rowNumber of [1, 2, 3, 4, 5, 6, 7]) {
     if (sheet.getRow(rowNumber).number <= lastRow) {
-      sheet.getRow(rowNumber).font = { name: 'Noto Sans Devanagari', bold: true, size: rowNumber < 4 ? 12 : 9 };
+      sheet.getRow(rowNumber).font = {
+        name: 'Noto Sans Devanagari',
+        bold: true,
+        size: rowNumber === 4 ? 16 : rowNumber < 4 ? 14 : 10,
+      };
     }
   }
   sheet.views = [{ state: 'frozen', ySplit: frozenRows }];
@@ -440,7 +453,7 @@ const addOfficeExcelSheet = (workbook, reportData) => {
   const period = getOfficePeriodLabel(reportData.periodLabel);
   const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
   if (isRegister) {
-    const widths = [8, 20, 24, 9, 12, 16, 11, 14, 17, 12, 12, 16, 16, 16, 8, 16, 12, 22];
+    const widths = [8, 9, 20, 24, 12, 16, 11, 14, 17, 12, 12, 16, 16, 16, 8, 16, 12, 22];
     sheet.columns = widths.map((width) => ({ width }));
     sheet.mergeCells('A1:R1');
     sheet.mergeCells('A2:R2');
@@ -464,7 +477,7 @@ const addOfficeExcelSheet = (workbook, reportData) => {
     sheet.mergeCells('O6:O7');
     sheet.mergeCells('P6:Q6');
     sheet.mergeCells('R6:R7');
-    ['क्र.सं.', 'कृषकको नाम', 'ठेगाना', 'वडा नं.', 'पशु विवरण', 'स्थानीय/उन्नत', 'प्रयोग गरिएको सिमेन', 'कृ.ग. मिति', 'सम्पर्क नं.', 'पटक', 'गर्भ परीक्षण', 'कैफियत']
+    ['क्रं.स.', 'कृषकको नाम', 'ठाउँको नाम', 'वडा नं.', 'पशु विवरण', 'स्थानीय/उन्नत', 'प्रयोग गरिएको सिमेन', 'कृ.ग. मिति', 'सम्पर्क नं.', 'पटक', 'गर्भ परीक्षण', 'कैफियत']
       .forEach((label, index) => {
         const col = [1, 2, 3, 4, 5, 10, 11, 13, 14, 15, 16, 18][index];
         sheet.getCell(6, col).value = label;
@@ -493,45 +506,47 @@ const addOfficeExcelSheet = (workbook, reportData) => {
     addOfficeExcelSignature(sheet, totalRow + 2, 18, reportData.reportCertifierName, reportData.reportCertifierPosition);
     styleOfficeExcelSheet(sheet, 18, sheet.lastRow.number, 7);
   } else {
-    const widths = [8, 22, 24, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 10, 12];
+    const widths = [8, 9, 22, 24, ...Array(12).fill(9), ...Array(6).fill(10), 12];
     sheet.columns = widths.map((width) => ({ width }));
-    sheet.mergeCells('A1:T1');
-    sheet.mergeCells('A2:T2');
-    sheet.mergeCells('A3:T3');
-    sheet.mergeCells('A4:T4');
-    sheet.mergeCells('A5:T5');
+    sheet.mergeCells('A1:W1');
+    sheet.mergeCells('A2:W2');
+    sheet.mergeCells('A3:W3');
+    sheet.mergeCells('A4:W4');
+    sheet.mergeCells('A5:W5');
     sheet.getCell('A1').value = 'फिदिम नगरपालिका';
     sheet.getCell('A2').value = 'फिदिम नगरकार्यपालिकाको कार्यालय';
     sheet.getCell('A3').value = 'पशुपन्छी तथा मत्स्य विकास शाखा, फिदिम, पाँचथर, कोशी प्रदेश';
     sheet.getCell('A4').value = title;
     sheet.getCell('A5').value = `अवधि: ${period}`;
-    for (const col of ['A', 'B', 'C', 'D', 'T']) sheet.mergeCells(`${col}6:${col}8`);
-    sheet.mergeCells('E6:M6');
-    sheet.mergeCells('N6:S6');
+    for (const col of ['A', 'B', 'C', 'D', 'W']) sheet.mergeCells(`${col}6:${col}8`);
+    sheet.mergeCells('E6:P6');
+    sheet.mergeCells('Q6:V6');
     for (const [range, label] of [
-      ['A6', 'क्र.सं.'], ['B6', 'कृत्रिम गर्भाधान गर्ने प्राविधिकको नाम'], ['C6', 'स्थायी ठेगाना'],
-      ['D6', 'वडा नं.'], ['E6', 'कृत्रिम गर्भाधान संख्या'], ['N6', 'प्रयोग गरिएको सिमेन'], ['T6', 'कुल जम्मा'],
+      ['A6', 'क्रं.स.'], ['B6', 'कृत्रिम गर्भाधान गर्ने प्राविधिकको नाम'], ['C6', 'ठेगाना'], ['D6', 'इजाजतपत्र नम्बर'],
+      ['E6', 'कृत्रिम गर्भाधान संख्या'], ['Q6', 'प्रयोग गरिएको सिमेन'], ['W6', 'कुल जम्मा'],
     ]) sheet.getCell(range).value = label;
-    for (const [range, label] of [['E7:G7', 'गाई'], ['H7:J7', 'भैंसी'], ['K7:M7', 'बाख्रा']]) {
+    for (const [range, label] of [
+      ['E7:G7', 'गाई'], ['H7:J7', 'भैंसी'], ['K7:M7', 'बाख्रा'], ['N7:P7', 'बंगुर'],
+    ]) {
       sheet.mergeCells(range);
       sheet.getCell(range.split(':')[0]).value = label;
     }
-    const semenLabels = ['जर्सी', 'होलस्टिन', 'मुर्रा', 'गिर', 'साहिवाल', 'अन्य'];
+    const semenLabels = ['जर्सी', 'होलस्टिन', 'मुर्रा', 'गिर', 'साहिवाल', 'बोयर'];
     semenLabels.forEach((label, index) => {
-      sheet.mergeCells(7, 14 + index, 8, 14 + index);
-      sheet.getCell(7, 14 + index).value = label;
+      sheet.mergeCells(7, 17 + index, 8, 17 + index);
+      sheet.getCell(7, 17 + index).value = label;
     });
-    for (let col = 5; col <= 13; col += 1) {
+    for (let col = 5; col <= 16; col += 1) {
       sheet.getCell(8, col).value = ['स्थानीय', 'उन्नत', 'जम्मा'][(col - 5) % 3];
     }
     for (let row = 6; row <= 8; row += 1) {
-      for (let col = 1; col <= 20; col += 1) sheet.getCell(row, col).fill = headerFill;
+      for (let col = 1; col <= 23; col += 1) sheet.getCell(row, col).fill = headerFill;
     }
     const providerRows = reportData.providerProgressRows || [];
     if (providerRows.length) {
       providerRows.forEach((row, index) => sheet.addRow(getProviderProgressExcelRow(row, index)));
     } else {
-      sheet.mergeCells('A9:T9');
+      sheet.mergeCells('A9:W9');
       sheet.getCell('A9').value = 'यस अवधिमा कुनै कृत्रिम गर्भाधान सेवा अभिलेख भेटिएन।';
     }
     const totals = getProviderProgressTotals(providerRows);
@@ -540,18 +555,18 @@ const addOfficeExcelSheet = (workbook, reportData) => {
     sheet.getCell(totalRow, 1).value = 'जम्मा';
     sheet.getCell(totalRow, 2).value = '';
     const totalValues = [
-      ...['Cow', 'Buffalo', 'Goat'].flatMap((animal) => [
+      ...['Cow', 'Buffalo', 'Goat', 'Other'].flatMap((animal) => [
         totals.animals[animal].Local,
         totals.animals[animal].Improved,
         totals.animals[animal].total,
       ]),
-      ...['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other'].map((semen) => totals.semen[semen]),
+      ...['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer'].map((semen) => totals.semen[semen]),
       totals.total,
     ];
     totalValues.forEach((value, index) => { sheet.getCell(totalRow, 5 + index).value = nepaliDigits(value); });
     sheet.getRow(totalRow).font = { bold: true, name: 'Noto Sans Devanagari' };
-    addOfficeExcelSignature(sheet, totalRow + 2, 20, reportData.reportCertifierName, reportData.reportCertifierPosition);
-    styleOfficeExcelSheet(sheet, 20, sheet.lastRow.number, 8);
+    addOfficeExcelSignature(sheet, totalRow + 2, 23, reportData.reportCertifierName, reportData.reportCertifierPosition);
+    styleOfficeExcelSheet(sheet, 23, sheet.lastRow.number, 8);
   }
   sheet.eachRow((row) => {
     row.eachCell((cell) => {
@@ -569,10 +584,10 @@ const addOfficeExcelSheet = (workbook, reportData) => {
 
 const drawPdfCell = (doc, text, x, y, width, height, options = {}) => {
   doc.rect(x, y, width, height).strokeColor('#475569').lineWidth(0.35).stroke();
-  doc.font(options.bold ? 'NepaliBold' : 'Nepali').fontSize(options.fontSize || 5.5).fillColor('#111827');
-  doc.text(String(text ?? ''), x + 1.5, y + 1, {
-    width: Math.max(1, width - 3),
-    height: Math.max(1, height - 2),
+  doc.font(options.bold ? 'NepaliBold' : 'Nepali').fontSize(options.fontSize || 7).fillColor('#111827');
+  doc.text(String(text ?? ''), x + 3, y + 2, {
+    width: Math.max(1, width - 6),
+    height: Math.max(1, height - 4),
     align: options.align || 'center',
     ellipsis: true,
     lineGap: 0,
@@ -585,12 +600,12 @@ const addOfficePdfHeading = (doc, reportData) => {
   const headingWidth = doc.page.width - headingX * 2;
   doc.image(nisanaLogoPath, 24, 22, { fit: [logoWidth, 58] });
   doc.image(municipalityLogoPath, doc.page.width - 24 - logoWidth, 22, { fit: [logoWidth, 58] });
-  doc.font('NepaliBold').fontSize(14).text('फिदिम नगरपालिका', headingX, 22, { width: headingWidth, align: 'center', lineBreak: false });
-  doc.font('Nepali').fontSize(10).text('फिदिम नगरकार्यपालिकाको कार्यालय', headingX, 41, { width: headingWidth, align: 'center', lineBreak: false });
-  doc.fontSize(8).text('पशुपन्छी तथा मत्स्य विकास शाखा, फिदिम, पाँचथर, कोशी प्रदेश', headingX, 56, { width: headingWidth, align: 'center', lineBreak: false });
-  doc.font('NepaliBold').fontSize(11).text(officeReportTitles[reportData.reportType], headingX, 70, { width: headingWidth, align: 'center', lineBreak: false });
-  doc.font('Nepali').fontSize(8).text(`अवधि: ${getOfficePeriodLabel(reportData.periodLabel)}`, headingX, 86, { width: headingWidth, align: 'center', lineBreak: false });
-  doc.y = 105;
+  doc.font('NepaliBold').fontSize(16).text('फिदिम नगरपालिका', headingX, 22, { width: headingWidth, align: 'center', lineBreak: false });
+  doc.font('Nepali').fontSize(12).text('फिदिम नगरकार्यपालिकाको कार्यालय', headingX, 44, { width: headingWidth, align: 'center', lineBreak: false });
+  doc.fontSize(10).text('पशुपन्छी तथा मत्स्य विकास शाखा, फिदिम, पाँचथर, कोशी प्रदेश', headingX, 61, { width: headingWidth, align: 'center', lineBreak: false });
+  doc.font('NepaliBold').fontSize(16).text(officeReportTitles[reportData.reportType], headingX, 77, { width: headingWidth, align: 'center', lineBreak: false });
+  doc.font('Nepali').fontSize(10).text(`अवधि: ${getOfficePeriodLabel(reportData.periodLabel)}`, headingX, 98, { width: headingWidth, align: 'center', lineBreak: false });
+  doc.y = 120;
 };
 
 const drawOfficePdfHeader = (doc, reportType, widths, x, y) => {
@@ -601,7 +616,7 @@ const drawOfficePdfHeader = (doc, reportType, widths, x, y) => {
   widths.forEach((width) => positions.push(positions[positions.length - 1] + width));
   if (register) {
     const spans = [
-      [0, 1, 'क्र.सं.', true], [1, 1, 'कृषकको नाम', true], [2, 1, 'ठेगाना', true], [3, 1, 'वडा नं.', true],
+      [0, 1, 'क्रं.स.', true], [1, 1, 'कृषकको नाम', true], [2, 1, 'ठाउँको नाम', true], [3, 1, 'वडा नं.', true],
       [4, 5, 'पशु विवरण', false], [9, 1, 'स्थानीय/उन्नत', true], [10, 2, 'प्रयोग गरिएको सिमेन', false],
       [12, 1, 'कृ.ग. मिति', true], [13, 1, 'सम्पर्क नं.', true], [14, 1, 'पटक', true],
       [15, 2, 'गर्भ परीक्षण', false], [17, 1, 'कैफियत', true],
@@ -613,25 +628,27 @@ const drawOfficePdfHeader = (doc, reportType, widths, x, y) => {
     }
     const labels = ['किसिम', 'जात', 'रंग', 'नाम/संकेत नं.', 'वेत/उमेर/वर्ष', 'सिमेन नं.', 'सिमेन जात', 'मिति', '+/-'];
     const columns = [4, 5, 6, 7, 8, 10, 11, 15, 16];
-    labels.forEach((label, index) => drawPdfCell(doc, label, positions[columns[index]], y + topHeight, widths[columns[index]], subHeight, { bold: true, fontSize: 5 }));
+    labels.forEach((label, index) => drawPdfCell(doc, label, positions[columns[index]], y + topHeight, widths[columns[index]], subHeight, { bold: true, fontSize: 7 }));
   } else {
-    const fullHeight = topHeight + subHeight;
+    const fullHeight = topHeight + subHeight + 26;
     [
-      [0, 1, 'क्र.सं.'], [1, 1, 'प्राविधिकको नाम'], [2, 1, 'स्थायी ठेगाना'], [3, 1, 'वडा नं.'],
-      [4, 9, 'कृत्रिम गर्भाधान संख्या'], [13, 6, 'प्रयोग गरिएको सिमेन'], [19, 1, 'कुल जम्मा'],
-    ].forEach(([start, span, label]) => {
-      drawPdfCell(doc, label, positions[start], y, positions[start + span] - positions[start], fullHeight, { bold: true });
+      [0, 1, 'क्रं.स.', fullHeight], [1, 1, 'प्राविधिकको नाम', fullHeight],
+      [2, 1, 'ठेगाना', fullHeight], [3, 1, 'इजाजतपत्र नम्बर', fullHeight],
+      [4, 12, 'कृत्रिम गर्भाधान संख्या', topHeight], [16, 6, 'प्रयोग गरिएको सिमेन', topHeight],
+      [22, 1, 'कुल जम्मा', fullHeight],
+    ].forEach(([start, span, label, height]) => {
+      drawPdfCell(doc, label, positions[start], y, positions[start + span] - positions[start], height, { bold: true, fontSize: 7.5 });
     });
-    [['गाई', 4], ['भैंसी', 7], ['बाख्रा', 10]].forEach(([label, start]) =>
+    [['गाई', 4], ['भैंसी', 7], ['बाख्रा', 10], ['बंगुर', 13]].forEach(([label, start]) =>
       drawPdfCell(doc, label, positions[start], y + topHeight, positions[start + 3] - positions[start], subHeight, { bold: true })
     );
-    ['स्थानीय', 'उन्नत', 'जम्मा', 'स्थानीय', 'उन्नत', 'जम्मा', 'स्थानीय', 'उन्नत', 'जम्मा']
-      .forEach((label, index) => drawPdfCell(doc, label, positions[4 + index], y + topHeight + subHeight, widths[4 + index], 22, { bold: true, fontSize: 5 }));
-    ['जर्सी', 'होलस्टिन', 'मुर्रा', 'गिर', 'साहिवाल', 'अन्य'].forEach((label, index) =>
-      drawPdfCell(doc, label, positions[13 + index], y + topHeight, widths[13 + index], subHeight + 22, { bold: true, fontSize: 5 })
+    ['स्थानीय', 'उन्नत', 'जम्मा', 'स्थानीय', 'उन्नत', 'जम्मा', 'स्थानीय', 'उन्नत', 'जम्मा', 'स्थानीय', 'उन्नत', 'जम्मा']
+      .forEach((label, index) => drawPdfCell(doc, label, positions[4 + index], y + topHeight + subHeight, widths[4 + index], 26, { bold: true, fontSize: 7 }));
+    ['जर्सी', 'होलस्टिन', 'मुर्रा', 'गिर', 'साहिवाल', 'बोयर'].forEach((label, index) =>
+      drawPdfCell(doc, label, positions[16 + index], y + topHeight, widths[16 + index], subHeight + 26, { bold: true, fontSize: 7 })
     );
   }
-  return y + (register ? topHeight + subHeight : topHeight + subHeight + 22);
+  return y + (register ? topHeight + subHeight : topHeight + subHeight + 26);
 };
 
 const exportOfficeReportPdf = (reportData, res) => {
@@ -644,8 +661,8 @@ const exportOfficeReportPdf = (reportData, res) => {
   const register = reportData.reportType === 'ai-register';
   const availableWidth = 1140;
   const rawWidths = register
-    ? [25, 82, 86, 34, 45, 54, 38, 58, 60, 48, 48, 56, 55, 55, 28, 54, 30, 82]
-    : [28, 100, 100, 34, 45, 45, 45, 45, 45, 45, 45, 45, 45, 48, 48, 48, 42, 48, 42, 55];
+    ?     [25, 82, 86, 34, 45, 54, 38, 58, 60, 48, 48, 56, 55, 55, 28, 54, 30, 82]
+    : [28, 100, 100, 70, ...Array(12).fill(45), ...Array(6).fill(48), 55];
   const scale = availableWidth / rawWidths.reduce((sum, width) => sum + width, 0);
   const widths = rawWidths.map((width) => width * scale);
   const pageRows = register
@@ -653,7 +670,7 @@ const exportOfficeReportPdf = (reportData, res) => {
     : (reportData.providerProgressRows || []).map(getProviderProgressExcelRow);
   const rows = pageRows.length
     ? pageRows
-    : [Array.from({ length: register ? 18 : 20 }, (_, index) => index === 1 ? 'यस अवधिमा कुनै अभिलेख भेटिएन।' : '')];
+    : [Array.from({ length: register ? 18 : 23 }, (_, index) => index === 2 ? 'यस अवधिमा कुनै अभिलेख भेटिएन।' : '')];
   let rowIndex = 0;
   const drawPage = () => {
     doc.addPage({ size: 'A3', layout: 'landscape', margin: 24 });
@@ -661,13 +678,13 @@ const exportOfficeReportPdf = (reportData, res) => {
     const x = 24;
     let y = doc.y;
     y = drawOfficePdfHeader(doc, reportData.reportType, widths, x, y);
-    const rowHeight = 27;
+    const rowHeight = 34;
     const pageBottom = doc.page.height - 140;
     while (rowIndex < rows.length && y + rowHeight < pageBottom) {
       const cells = rows[rowIndex];
       let cellX = x;
       cells.forEach((cell, index) => {
-        drawPdfCell(doc, cell, cellX, y, widths[index], rowHeight, { fontSize: 5.5 });
+        drawPdfCell(doc, cell, cellX, y, widths[index], rowHeight, { fontSize: 7.5 });
         cellX += widths[index];
       });
       y += rowHeight;
@@ -689,12 +706,12 @@ const exportOfficeReportPdf = (reportData, res) => {
         const totalWidth = widths.slice(0, 4).reduce((sum, width) => sum + width, 0);
         drawPdfCell(doc, 'जम्मा', x, y, totalWidth, rowHeight, { bold: true });
         totalValues = [
-          ...['Cow', 'Buffalo', 'Goat'].flatMap((animal) => [
+          ...['Cow', 'Buffalo', 'Goat', 'Other'].flatMap((animal) => [
             totals.animals[animal].Local,
             totals.animals[animal].Improved,
             totals.animals[animal].total,
           ]),
-          ...['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other'].map((semen) => totals.semen[semen]),
+          ...['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer'].map((semen) => totals.semen[semen]),
           totals.total,
         ];
         let totalX = x + totalWidth;
@@ -705,9 +722,9 @@ const exportOfficeReportPdf = (reportData, res) => {
       }
       y += rowHeight;
       const midpoint = doc.page.width / 2;
-      doc.font('Nepali').fontSize(8).text('तयार गर्ने', 55, y + 20, { width: midpoint - 90, align: 'center' });
+      doc.font('Nepali').fontSize(10).text('तयार गर्ने', 55, y + 20, { width: midpoint - 90, align: 'center' });
       doc.text('प्रमाणित गर्ने', midpoint + 35, y + 20, { width: midpoint - 90, align: 'center' });
-      doc.fontSize(7).text('नाम: ____________________', 55, y + 42, { width: midpoint - 90, align: 'center' });
+      doc.fontSize(9).text('नाम: ____________________', 55, y + 42, { width: midpoint - 90, align: 'center' });
       doc.text(`नाम: ${reportData.reportCertifierName || '____________________'}`, midpoint + 35, y + 42, { width: midpoint - 90, align: 'center' });
       doc.text('पद: ____________________', 55, y + 58, { width: midpoint - 90, align: 'center' });
       doc.text(`पद: ${reportData.reportCertifierPosition || '____________________'}`, midpoint + 35, y + 58, { width: midpoint - 90, align: 'center' });
@@ -772,12 +789,13 @@ export const exportReportExcel = async (reportData, res) => {
 
   const detailSheet = workbook.addWorksheet('Service Records');
   detailSheet.columns = [
+    { header: 'क्रं.स.', key: 'serialNumber', width: 8 },
+    { header: 'कृषकको नाम', key: 'farmerName', width: 22 },
+    { header: 'ठाउँको नाम', key: 'farmerAddress', width: 28 },
+    { header: 'वडा', key: 'farmerWard', width: 8 },
     { header: 'सेवा संकेत नं.', key: 'serviceId', width: 22 },
     { header: 'कृत्रिम गर्भाधान मिति (वि.सं.)', key: 'serviceDate', width: 18 },
-    { header: 'कृषक नाम', key: 'farmerName', width: 22 },
     { header: 'सम्पर्क नम्बर', key: 'farmerPhone', width: 15 },
-    { header: 'ठेगाना', key: 'farmerAddress', width: 28 },
-    { header: 'वडा नं.', key: 'farmerWard', width: 8 },
     { header: 'पशु किसिम', key: 'animalType', width: 12 },
     { header: 'नाम/संकेत नं.', key: 'animalTagNumber', width: 14 },
     { header: 'जात', key: 'animalBreed', width: 18 },
@@ -795,15 +813,16 @@ export const exportReportExcel = async (reportData, res) => {
   detailSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   detailSheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF166534' } };
 
-  reportData.records.forEach((r) => {
+  reportData.records.forEach((r, index) => {
     detailSheet.addRow({
+      serialNumber: nepaliDigits(index + 1),
+      farmerWard: nepaliDigits(r.farmerWard),
+      farmerName: r.farmerName,
       serviceId: r.serviceId,
       serviceDate: formatBsDate(r.serviceDate),
-      farmerName: r.farmerName,
       farmerPhone: r.farmerPhone,
       farmerAddress: r.farmerAddress || '',
-      farmerWard: r.farmerWard,
-      animalType: r.animalType,
+      animalType: animalNames[r.animalType] || r.animalType,
       animalTagNumber: r.animalTagNumber,
       animalBreed: r.animalBreed,
       animalAgeLactation: r.animalAgeLactation || '',
@@ -917,12 +936,13 @@ export const exportReportCsv = (reportData, res) => {
   };
 
   const headers = [
+    'क्रं.स.',
+    'कृषकको नाम',
+    'ठाउँको नाम',
+    'वडा',
     'सेवा संकेत नं.',
     'कृत्रिम गर्भाधान मिति',
-    'कृषक नाम',
     'कृषक सम्पर्क नम्बर',
-    'ठेगाना',
-    'वडा नं.',
     'पशु किसिम',
     'नाम/संकेत नं.',
     'जात',
@@ -938,15 +958,16 @@ export const exportReportCsv = (reportData, res) => {
     'प्राविधिक',
   ];
 
-  const rows = reportData.records.map((r) =>
+  const rows = reportData.records.map((r, index) =>
     [
+      nepaliDigits(index + 1),
+      r.farmerName,
+      r.farmerAddress || '',
+      nepaliDigits(r.farmerWard),
       r.serviceId,
       formatBsDate(r.serviceDate),
-      r.farmerName,
       r.farmerPhone,
-      r.farmerAddress || '',
-      r.farmerWard,
-      r.animalType,
+      animalNames[r.animalType] || r.animalType,
       r.animalTagNumber,
       r.animalBreed,
       r.animalColor || '',

@@ -8,8 +8,14 @@ import { formatCurrency, formatDate, PHIDIM_WARD_OPTIONS } from '../../utils/for
 import { formatBsDate, toNepaliDigits } from '../../utils/nepaliDate.js';
 import nisanaChapLogo from '../../assets/images/NisanaChap.webp';
 import phidimMunicipalityLogo from '../../assets/images/Phidim Municipality Logo optimized.jpg';
+import { useAuth } from '../../context/AuthContext.jsx';
+
+const getAnimalName = (type) =>
+  ({ Cow: 'गाई', Buffalo: 'भैंसी', Goat: 'बाख्रा', Other: 'बंगुर' }[type] || type || 'बंगुर');
 
 export default function ReportsPage() {
+  const { user } = useAuth();
+  const isProvider = user?.role === 'admin';
   const [filters, setFilters] = useState({
     reportType: 'monthly',
     startDate: '',
@@ -26,8 +32,9 @@ export default function ReportsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (isProvider) return;
     api.get('/providers?limit=100').then((res) => setProviders(res.data.data || [])).catch(() => {});
-  }, []);
+  }, [isProvider]);
 
   const buildQueryString = useCallback(() => {
     const params = new URLSearchParams();
@@ -115,7 +122,7 @@ export default function ReportsPage() {
       };
       const neNumber = (value) => toNepaliDigits(value ?? 0);
       const animalName = (value) =>
-        value === 'Cow' ? 'गाई' : value === 'Buffalo' ? 'भैंसी' : value === 'Goat' ? 'बाख्रा' : 'अन्य';
+        value === 'Cow' ? 'गाई' : value === 'Buffalo' ? 'भैंसी' : value === 'Goat' ? 'बाख्रा' : 'बंगुर';
       const originName = (value) => (value === 'Improved' ? 'उन्नत' : value === 'Local' ? 'स्थानीय' : '-');
       const pregnancyName = (value) => (value === 'Positive' ? '+' : value === 'Negative' ? '-' : '-');
       const semenName = (value) =>
@@ -139,8 +146,8 @@ export default function ReportsPage() {
           <table class="register">
             <thead>
               <tr>
-                <th rowspan="2">क्र.सं.</th><th rowspan="2">कृषकको नाम</th>
-                <th rowspan="2">ठेगाना</th><th rowspan="2">वडा नं.</th>
+                <th rowspan="2">क्रं.स.</th><th rowspan="2">कृषकको नाम</th>
+                <th rowspan="2">ठाउँको नाम</th><th rowspan="2">वडा</th>
                 <th colspan="5">पशु</th><th rowspan="2">स्थानीय/<br/>उन्नत</th>
                 <th rowspan="2">सिमेन नं.</th><th rowspan="2">प्रयोग गरिएको<br/>सिमेन</th>
                 <th rowspan="2">कृ.ग. मिति</th><th rowspan="2">सम्पर्क नं.</th>
@@ -174,39 +181,40 @@ export default function ReportsPage() {
           <table class="summary">
             <thead>
               <tr>
-                <th rowspan="2">क्र.सं.</th><th rowspan="2">कृत्रिम गर्भाधान गर्ने प्राविधिकको नाम</th>
-                <th rowspan="2">स्थायी ठेगाना</th><th rowspan="2">वडा नं.</th>
-                <th colspan="9">कृत्रिम गर्भाधान संख्या</th><th colspan="6">प्रयोग गरिएको सिमेन</th><th rowspan="2">कुल जम्मा</th>
+                <th rowspan="3">क्रं.स.</th>
+                <th rowspan="3">कृत्रिम गर्भाधान गर्ने प्राविधिकको नाम</th><th rowspan="3">ठेगाना</th>
+                <th rowspan="3">इजाजतपत्र नम्बर</th>
+                <th colspan="12">कृत्रिम गर्भाधान संख्या</th><th colspan="6">प्रयोग गरिएको सिमेन</th><th rowspan="3">कुल जम्मा</th>
               </tr>
               <tr>
-                <th colspan="3">गाई</th><th colspan="3">भैंसी</th><th colspan="3">बाख्रा</th>
-                <th>जर्सी</th><th>होलस्टिन</th><th>मुर्रा</th><th>गिर</th><th>साहिवाल</th><th>अन्य</th>
+                <th colspan="3">गाई</th><th colspan="3">भैंसी</th><th colspan="3">बाख्रा</th><th colspan="3">बंगुर</th>
+                <th rowspan="2">जर्सी</th><th rowspan="2">होलस्टिन</th><th rowspan="2">मुर्रा</th>
+                <th rowspan="2">गिर</th><th rowspan="2">साहिवाल</th><th rowspan="2">बोयर</th>
               </tr>
               <tr class="subhead">
-                <th></th><th></th><th></th><th></th>
-                ${Array.from({ length: 3 }, () => '<th>स्थानीय</th><th>उन्नत</th><th>जम्मा</th>').join('')}
-                ${Array.from({ length: 6 }, () => '<th></th>').join('')}<th></th>
+                ${Array.from({ length: 4 }, () => '<th>स्थानीय</th><th>उन्नत</th><th>जम्मा</th>').join('')}
               </tr>
             </thead>
             <tbody>
               ${(printReport.providerProgressRows || []).map((row, index) => `
                 <tr>
-                  <td>${neNumber(index + 1)}</td><td>${escapeHtml(row.providerName || '-')}</td>
-                  <td>${escapeHtml(row.providerAddress || '-')}</td><td>${row.providerWard ? neNumber(row.providerWard) : '-'}</td>
-                  ${['Cow', 'Buffalo', 'Goat'].map((type) => `
+                  <td>${neNumber(index + 1)}</td>
+                  <td>${escapeHtml(row.providerName || '-')}</td><td>${escapeHtml(row.providerAddress || '-')}</td>
+                  <td>${escapeHtml(row.providerLicenseNumber || '-')}</td>
+                  ${['Cow', 'Buffalo', 'Goat', 'Other'].map((type) => `
                     <td>${neNumber(row.animals[type]?.Local)}</td><td>${neNumber(row.animals[type]?.Improved)}</td>
                     <td>${neNumber(row.animals[type]?.total)}</td>`).join('')}
-                  ${['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other'].map((key) => `<td>${neNumber(row.semen[key])}</td>`).join('')}
+                  ${['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer'].map((key) => `<td>${neNumber(row.semen?.[key] ?? 0)}</td>`).join('')}
                   <td>${neNumber(row.total)}</td>
                 </tr>`).join('')}
-              ${(printReport.providerProgressRows || []).length === 0 ? '<tr><td colspan="20" class="empty">यस अवधिमा कुनै कृत्रिम गर्भाधान सेवा अभिलेख भेटिएन।</td></tr>' : ''}
+              ${(printReport.providerProgressRows || []).length === 0 ? '<tr><td colspan="23" class="empty">यस अवधिमा कुनै कृत्रिम गर्भाधान सेवा अभिलेख भेटिएन।</td></tr>' : ''}
               <tr class="total-row">
                 <th colspan="4">जम्मा</th>
-                ${['Cow', 'Buffalo', 'Goat'].map((type) => `
+                ${['Cow', 'Buffalo', 'Goat', 'Other'].map((type) => `
                   <th>${neNumber((printReport.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].Local, 0))}</th>
                   <th>${neNumber((printReport.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].Improved, 0))}</th>
                   <th>${neNumber((printReport.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].total, 0))}</th>`).join('')}
-                ${['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other'].map((key) => `<th>${neNumber((printReport.providerProgressRows || []).reduce((sum, row) => sum + row.semen[key], 0))}</th>`).join('')}
+                ${['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer'].map((key) => `<th>${neNumber((printReport.providerProgressRows || []).reduce((sum, row) => sum + (Number(row.semen?.[key]) || 0), 0))}</th>`).join('')}
                 <th>${neNumber(printReport.summary?.totalServices || 0)}</th>
               </tr>
             </tbody>
@@ -221,29 +229,29 @@ export default function ReportsPage() {
         <meta charset="utf-8"/>
         <title>${escapeHtml(printTitle)}</title>
         <style>
-          @page { size: A4 landscape; margin: 8mm; }
+          @page { size: A3 landscape; margin: 8mm; }
           * { box-sizing:border-box; }
           body { font-family:"Kokila","Nirmala UI","Noto Sans Devanagari",serif; color:#111; font-size:11pt; }
           .masthead { display:grid; grid-template-columns:24mm 1fr 24mm; align-items:center; text-align:center; margin-bottom:3mm; }
           .masthead img { width:21mm; height:21mm; object-fit:contain; }
           .masthead h1,.masthead h2,.masthead p { margin:0; line-height:1.45; }
-          .masthead h1 { color:#b91c1c; font-size:13pt; }
-          .masthead h2 { color:#b91c1c; font-size:11pt; }
-          .masthead p { font-size:8pt; }
-          .title { text-align:center; text-decoration:underline; font-size:11pt; font-weight:bold; margin:2mm 0 4mm; }
-          .meta { display:flex; justify-content:space-between; font-size:8pt; margin:2mm 0; }
-          .record-note { display:flex; justify-content:space-between; font-size:8pt; margin:2mm 0; }
-          .summary-intro { margin:4mm 0 2mm; font-size:8pt; }
+          .masthead h1 { color:#b91c1c; font-size:16pt; }
+          .masthead h2 { color:#b91c1c; font-size:13pt; }
+          .masthead p { font-size:10pt; }
+          .title { text-align:center; text-decoration:underline; font-size:16pt; font-weight:bold; margin:3mm 0 5mm; }
+          .meta { display:flex; justify-content:space-between; font-size:10pt; margin:3mm 0; }
+          .record-note { display:flex; justify-content:space-between; font-size:10pt; margin:3mm 0; }
+          .summary-intro { margin:4mm 0 2mm; font-size:10pt; }
           table { width:100%; border-collapse:collapse; table-layout:fixed; }
-          .register { font-size:7.3pt; }
-          .summary { font-size:7.5pt; }
-          th,td { border:1px solid #111; padding:1.2mm .7mm; text-align:center; vertical-align:middle; overflow-wrap:anywhere; }
+          .register { font-size:9pt; }
+          .summary { font-size:8.5pt; }
+          th,td { border:1px solid #111; padding:2mm 1.2mm; text-align:center; vertical-align:middle; overflow-wrap:anywhere; }
           th { font-weight:bold; }
-          .subhead { font-size:6pt; }
+          .subhead { font-size:7.5pt; }
           .empty { height:12mm; }
-          .record-total { text-align:right; margin-top:2mm; font-weight:bold; font-size:8pt; }
+          .record-total { text-align:right; margin-top:3mm; font-weight:bold; font-size:10pt; }
           .total-row th { font-weight:bold; }
-          .signatures { display:flex; justify-content:space-between; margin:11mm 10mm 0; font-size:8pt; }
+          .signatures { display:flex; justify-content:space-between; margin:11mm 10mm 0; font-size:10pt; }
           .signatures div { min-width:50mm; }
           @media print { body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
         </style>
@@ -297,7 +305,7 @@ export default function ReportsPage() {
   return (
     <DashboardLayout
       title="Reports & Export Center"
-      breadcrumb="Super Admin / Municipal Reporting"
+      breadcrumb={isProvider ? 'सेवा प्रदायक / आफ्नै कृत्रिम गर्भाधान प्रतिवेदन' : 'Super Admin / Municipal Reporting'}
       action={
         <div className="flex items-center gap-2">
           <button
@@ -395,7 +403,7 @@ export default function ReportsPage() {
             </select>
           </div>
 
-          <div>
+          {!isProvider && <div>
             <label className="block text-xs text-slate-600 mb-1">सेवा प्रदायक</label>
             <select
               value={filters.providerId}
@@ -407,7 +415,7 @@ export default function ReportsPage() {
                 <option key={p._id} value={p._id}>{p.fullName}</option>
               ))}
             </select>
-          </div>
+          </div>}
 
           <div>
             <label className="block text-xs text-slate-600 mb-1">पशु किसिम</label>
@@ -420,7 +428,7 @@ export default function ReportsPage() {
               <option value="Cow">गाई</option>
               <option value="Buffalo">भैंसी</option>
               <option value="Goat">बाख्रा</option>
-              <option value="Other">अन्य</option>
+              <option value="Other">बंगुर</option>
             </select>
           </div>
 
@@ -534,74 +542,73 @@ export default function ReportsPage() {
                 <p className="mt-1 text-xs text-slate-500">प्राविधिक अनुसार संकलित सेवा विवरण — {formatBsDate(new Date(), 'MMMM YYYY')}</p>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-center text-xs">
+                <table className="w-full border-collapse text-center text-sm">
                   <thead className="bg-slate-50 text-slate-700">
                     <tr>
-                      <th rowSpan={2} className="border border-slate-300 p-2">क्र.सं.</th>
-                      <th rowSpan={2} className="border border-slate-300 p-2">इन्सेमिनेटरको नाम</th>
-                      <th rowSpan={2} className="border border-slate-300 p-2">ठेगाना</th>
-                      <th rowSpan={2} className="border border-slate-300 p-2">इन्सेमिनेटर वडा नं.</th>
-                      <th colSpan={9} className="border border-slate-300 p-2">कृत्रिम गर्भाधान संख्या</th>
+                      <th rowSpan={3} className="border border-slate-300 p-3">क्रं.स.</th>
+                      <th rowSpan={3} className="border border-slate-300 p-3">इन्सेमिनेटरको नाम</th>
+                      <th rowSpan={3} className="border border-slate-300 p-3">ठेगाना</th>
+                      <th rowSpan={3} className="border border-slate-300 p-3">इजाजतपत्र नम्बर</th>
+                      <th colSpan={12} className="border border-slate-300 p-3">कृत्रिम गर्भाधान संख्या</th>
                       <th colSpan={6} className="border border-slate-300 p-2">प्रयोग गरिएको सिमेन</th>
-                      <th rowSpan={2} className="border border-slate-300 p-2">कुल जम्मा</th>
+                      <th rowSpan={3} className="border border-slate-300 p-2">कुल जम्मा</th>
                     </tr>
                     <tr>
-                      <th colSpan={3} className="border border-slate-300 p-2">गाई</th>
-                      <th colSpan={3} className="border border-slate-300 p-2">भैंसी</th>
-                      <th colSpan={3} className="border border-slate-300 p-2">बाख्रा</th>
-                      {['जर्सी', 'होलस्टिन', 'मुर्रा', 'गिर', 'साहिवाल', 'अन्य'].map((name) => (
-                        <th key={name} className="border border-slate-300 p-2">{name}</th>
+                      <th colSpan={3} className="border border-slate-300 p-3">गाई</th>
+                      <th colSpan={3} className="border border-slate-300 p-3">भैंसी</th>
+                      <th colSpan={3} className="border border-slate-300 p-3">बाख्रा</th>
+                      <th colSpan={3} className="border border-slate-300 p-3">बंगुर</th>
+                      {['जर्सी', 'होलस्टिन', 'मुर्रा', 'गिर', 'साहिवाल', 'बोयर'].map((name) => (
+                        <th key={name} rowSpan={2} className="border border-slate-300 p-3">{name}</th>
                       ))}
                     </tr>
                     <tr>
-                      {Array.from({ length: 4 }, (_, index) => <th key={`blank-${index}`} className="border border-slate-300 p-1" />)}
-                      {Array.from({ length: 3 }, (_, index) => (
+                      {Array.from({ length: 4 }, (_, index) => (
                         <Fragment key={`animal-subhead-${index}`}>
-                          <th className="border border-slate-300 p-1">स्थानीय</th>
-                          <th className="border border-slate-300 p-1">उन्नत</th>
-                          <th className="border border-slate-300 p-1">जम्मा</th>
+                          <th className="border border-slate-300 p-2">स्थानीय</th>
+                          <th className="border border-slate-300 p-2">उन्नत</th>
+                          <th className="border border-slate-300 p-2">जम्मा</th>
                         </Fragment>
                       ))}
-                      {Array.from({ length: 7 }, (_, index) => <th key={`semen-blank-${index}`} className="border border-slate-300 p-1" />)}
                     </tr>
                   </thead>
                   <tbody>
                     {(report.providerProgressRows || []).map((row, index) => (
                       <tr key={row.providerName} className="hover:bg-slate-50">
-                        <td className="border border-slate-300 p-2">{toNepaliDigits(index + 1)}</td>
-                        <td className="border border-slate-300 p-2">{row.providerName}</td>
-                        <td className="border border-slate-300 p-2">{row.providerAddress || '—'}</td>
-                        <td className="border border-slate-300 p-2">{toNepaliDigits(row.providerWard || '—')}</td>
-                        {['Cow', 'Buffalo', 'Goat'].map((type) => (
+                        <td className="border border-slate-300 p-3">{toNepaliDigits(index + 1)}</td>
+                        <td className="border border-slate-300 p-3">{row.providerName}</td>
+                        <td className="border border-slate-300 p-3">{row.providerAddress || '—'}</td>
+                        <td className="border border-slate-300 p-3">{row.providerLicenseNumber || '—'}</td>
+                        {['Cow', 'Buffalo', 'Goat', 'Other'].map((type) => (
                           <Fragment key={`${row.providerName}-${type}`}>
-                            <td className="border border-slate-300 p-2">{toNepaliDigits(row.animals[type].Local)}</td>
-                            <td className="border border-slate-300 p-2">{toNepaliDigits(row.animals[type].Improved)}</td>
-                            <td className="border border-slate-300 p-2">{toNepaliDigits(row.animals[type].total)}</td>
+                            <td className="border border-slate-300 p-3">{toNepaliDigits(row.animals[type].Local)}</td>
+                            <td className="border border-slate-300 p-3">{toNepaliDigits(row.animals[type].Improved)}</td>
+                            <td className="border border-slate-300 p-3">{toNepaliDigits(row.animals[type].total)}</td>
                           </Fragment>
                         ))}
-                        {['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other'].map((semen) => (
-                          <td key={`${row.providerName}-${semen}`} className="border border-slate-300 p-2">
-                            {toNepaliDigits(row.semen[semen])}
+                        {['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer'].map((semen) => (
+                          <td key={`${row.providerName}-${semen}`} className="border border-slate-300 p-3">
+                            {toNepaliDigits(row.semen?.[semen] ?? 0)}
                           </td>
                         ))}
-                        <td className="border border-slate-300 p-2 font-semibold">{toNepaliDigits(row.total)}</td>
+                        <td className="border border-slate-300 p-3 font-semibold">{toNepaliDigits(row.total)}</td>
                       </tr>
                     ))}
                     {(report.providerProgressRows || []).length === 0 && (
-                      <tr><td colSpan={20} className="border border-slate-300 p-8">यस अवधिमा सेवा अभिलेख भेटिएन।</td></tr>
+                      <tr><td colSpan={23} className="border border-slate-300 p-8">यस अवधिमा सेवा अभिलेख भेटिएन।</td></tr>
                     )}
                     <tr className="bg-slate-50 font-semibold">
                       <td colSpan={4} className="border border-slate-300 p-2">जम्मा</td>
-                      {['Cow', 'Buffalo', 'Goat'].map((type) => (
+                      {['Cow', 'Buffalo', 'Goat', 'Other'].map((type) => (
                         <Fragment key={`total-${type}`}>
-                          <td className="border border-slate-300 p-2">{toNepaliDigits((report.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].Local, 0))}</td>
-                          <td className="border border-slate-300 p-2">{toNepaliDigits((report.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].Improved, 0))}</td>
-                          <td className="border border-slate-300 p-2">{toNepaliDigits((report.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].total, 0))}</td>
+                          <td className="border border-slate-300 p-3">{toNepaliDigits((report.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].Local, 0))}</td>
+                          <td className="border border-slate-300 p-3">{toNepaliDigits((report.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].Improved, 0))}</td>
+                          <td className="border border-slate-300 p-3">{toNepaliDigits((report.providerProgressRows || []).reduce((sum, row) => sum + row.animals[type].total, 0))}</td>
                         </Fragment>
                       ))}
-                      {['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Other'].map((semen) => (
+                      {['Jersey', 'Holstein', 'Murrah', 'Gir', 'Sahiwal', 'Boer'].map((semen) => (
                         <td key={`total-${semen}`} className="border border-slate-300 p-2">
-                          {toNepaliDigits((report.providerProgressRows || []).reduce((sum, row) => sum + row.semen[semen], 0))}
+                          {toNepaliDigits((report.providerProgressRows || []).reduce((sum, row) => sum + (Number(row.semen?.[semen]) || 0), 0))}
                         </td>
                       ))}
                       <td className="border border-slate-300 p-2">{toNepaliDigits(report.summary?.totalServices || 0)}</td>
@@ -621,42 +628,44 @@ export default function ReportsPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                    <th className="py-2.5 px-4">Service ID</th>
-                    <th className="py-2.5 px-4">Date</th>
-                    <th className="py-2.5 px-4">Farmer</th>
-                    <th className="py-2.5 px-4">Ward</th>
-                    <th className="py-2.5 px-4">Address</th>
-                    <th className="py-2.5 px-4">Animal</th>
-                    <th className="py-2.5 px-4">Age / Lactation</th>
-                    <th className="py-2.5 px-4">Probable Repeat</th>
-                    <th className="py-2.5 px-4">Calving Date</th>
-                    <th className="py-2.5 px-4">Semen Breed</th>
-                    <th className="py-2.5 px-4">Provider</th>
-                    <th className="py-2.5 px-4 text-right">Charge</th>
+                    <th className="py-3 px-4">क्रं.स.</th>
+                    <th className="py-3 px-4">कृषकको नाम</th>
+                    <th className="py-3 px-4">ठाउँको नाम</th>
+                    <th className="py-3 px-4">वडा</th>
+                    <th className="py-3 px-4">Service ID</th>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Animal</th>
+                    <th className="py-3 px-4">Age / Lactation</th>
+                    <th className="py-3 px-4">Probable Repeat</th>
+                    <th className="py-3 px-4">Calving Date</th>
+                    <th className="py-3 px-4">Semen Breed</th>
+                    <th className="py-3 px-4">Provider</th>
+                    <th className="py-3 px-4 text-right">Charge</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 text-xs">
                   {report.records?.length === 0 ? (
                     <tr>
-                      <td colSpan={12} className="py-10 text-center text-slate-500">
+                      <td colSpan={13} className="py-10 text-center text-slate-500">
                         No AI service records matched your report criteria.
                       </td>
                     </tr>
                   ) : (
-                    report.records.map((r) => (
+                    report.records.map((r, index) => (
                       <tr key={r._id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-4 font-mono-tabular text-slate-900">{r.serviceId}</td>
-                        <td className="py-2.5 px-4 font-mono-tabular text-slate-600">{formatDate(r.serviceDate)}</td>
-                        <td className="py-2.5 px-4 font-medium text-slate-900">{r.farmerName}</td>
-                        <td className="py-2.5 px-4 tabular-nums">Ward {r.farmerWard}</td>
-                        <td className="py-2.5 px-4">{r.farmerAddress || '—'}</td>
-                        <td className="py-2.5 px-4">{r.animalType} ({r.animalTagNumber})</td>
-                        <td className="py-2.5 px-4">{r.animalAgeLactation || '—'}</td>
-                        <td className="py-2.5 px-4">{formatDate(r.probableRepeatDate)}</td>
-                        <td className="py-2.5 px-4">{formatDate(r.calvingDate)}</td>
-                        <td className="py-2.5 px-4">{r.semenBreed}</td>
-                        <td className="py-2.5 px-4">{r.providerName}</td>
-                        <td className="py-2.5 px-4 text-right font-mono-tabular">{formatCurrency(r.serviceCharge)}</td>
+                        <td className="py-3 px-4 font-mono-tabular">{toNepaliDigits(index + 1)}</td>
+                        <td className="py-3 px-4 font-medium text-slate-900">{r.farmerName}</td>
+                        <td className="py-3 px-4">{r.farmerAddress || '—'}</td>
+                        <td className="py-3 px-4 tabular-nums">{toNepaliDigits(r.farmerWard)}</td>
+                        <td className="py-3 px-4 font-mono-tabular text-slate-900">{r.serviceId}</td>
+                        <td className="py-3 px-4 font-mono-tabular text-slate-600">{formatDate(r.serviceDate)}</td>
+                        <td className="py-3 px-4">{getAnimalName(r.animalType)} ({r.animalTagNumber})</td>
+                        <td className="py-3 px-4">{r.animalAgeLactation || '—'}</td>
+                        <td className="py-3 px-4">{formatDate(r.probableRepeatDate)}</td>
+                        <td className="py-3 px-4">{formatDate(r.calvingDate)}</td>
+                        <td className="py-3 px-4">{r.semenBreed}</td>
+                        <td className="py-3 px-4">{r.providerName}</td>
+                        <td className="py-3 px-4 text-right font-mono-tabular">{formatCurrency(r.serviceCharge)}</td>
                       </tr>
                     ))
                   )}

@@ -36,7 +36,7 @@ export default function ServicesManagementPage() {
     { key: 'serviceDate', label: 'Date', mono: true, render: (r) => formatDate(r.serviceDate) },
     { key: 'farmerName', label: 'Farmer', render: (r) => <span className="font-medium text-slate-900">{r.farmerName}</span> },
     { key: 'farmerWard', label: 'Ward', render: (r) => `Ward ${r.farmerWard}` },
-    { key: 'animalType', label: 'Animal', render: (r) => `${r.animalType} (${r.animalTagNumber})` },
+    { key: 'animalType', label: 'Animal', render: (r) => `${({ Cow: 'गाई', Buffalo: 'भैंसी', Goat: 'बाख्रा', Other: 'बंगुर' })[r.animalType] || r.animalType} (${r.animalTagNumber})` },
     { key: 'semenBreed', label: 'Semen Breed' },
     { key: 'providerName', label: 'Provider' },
     { key: 'serviceCharge', label: 'Charge', align: 'right', mono: true, render: (r) => formatCurrency(r.serviceCharge) },
@@ -87,7 +87,7 @@ export default function ServicesManagementPage() {
             <option value="Cow">Cow</option>
             <option value="Buffalo">Buffalo</option>
             <option value="Goat">Goat</option>
-            <option value="Other">Other</option>
+            <option value="Other">बंगुर</option>
           </select>
         </div>
       }

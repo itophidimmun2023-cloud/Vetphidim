@@ -3,6 +3,7 @@ import Animal from '../models/Animal.js';
 import Booking from '../models/Booking.js';
 import Farmer from '../models/Farmer.js';
 import Provider from '../models/Provider.js';
+import TreatmentRecord from '../models/TreatmentRecord.js';
 
 export const getSuperAdminDashboard = async (req, res) => {
   try {
@@ -152,6 +153,10 @@ export const getProviderDashboard = async (req, res) => {
       acceptedBookings,
       recentBookings,
       recentServices,
+      todayTreatments,
+      monthlyTreatments,
+      totalTreatments,
+      recentTreatments,
     ] = await Promise.all([
       AIService.countDocuments({ providerId: provider._id, serviceDate: { $gte: startOfToday } }),
       AIService.countDocuments({ providerId: provider._id, serviceDate: { $gte: startOfMonth } }),
@@ -166,6 +171,10 @@ export const getProviderDashboard = async (req, res) => {
         .limit(8)
         .lean(),
       AIService.find({ providerId: provider._id }).sort({ serviceDate: -1 }).limit(8).lean(),
+      TreatmentRecord.countDocuments({ providerId: provider._id, serviceDate: { $gte: startOfToday } }),
+      TreatmentRecord.countDocuments({ providerId: provider._id, serviceDate: { $gte: startOfMonth } }),
+      TreatmentRecord.countDocuments({ providerId: provider._id }),
+      TreatmentRecord.find({ providerId: provider._id }).sort({ serviceDate: -1 }).limit(8).lean(),
     ]);
 
     res.json({
@@ -177,9 +186,13 @@ export const getProviderDashboard = async (req, res) => {
         totalServices,
         pendingBookings,
         acceptedBookings,
+        todayTreatments,
+        monthlyTreatments,
+        totalTreatments,
       },
       recentBookings,
       recentServices,
+      recentTreatments,
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to load Provider dashboard statistics.' });

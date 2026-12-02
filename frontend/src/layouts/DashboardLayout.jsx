@@ -36,6 +36,7 @@ const NAV_BY_ROLE = {
     { to: '/superadmin/services', labelKey: 'aiServices', icon: ClipboardList },
     { to: '/superadmin/map', labelKey: 'liveMap', icon: MapPin },
     { to: '/superadmin/reports', labelKey: 'reports', icon: FileBarChart2 },
+    { to: '/superadmin/treatment-reports', labelKey: 'treatmentReports', icon: ClipboardList },
     { to: '/superadmin/wards', labelKey: 'wards', icon: Building2 },
     { to: '/superadmin/audit-logs', labelKey: 'auditLogs', icon: ShieldCheck },
     { to: '/superadmin/settings', labelKey: 'settings', icon: Settings },
@@ -45,7 +46,10 @@ const NAV_BY_ROLE = {
     { to: '/provider/location', labelKey: 'myLocation', icon: MapPin },
     { to: '/provider/bookings', labelKey: 'bookings', icon: CalendarClock },
     { to: '/provider/record-service', labelKey: 'logService', icon: ClipboardList },
+    { to: '/provider/treatment', labelKey: 'treatmentRecords', icon: PawPrint },
     { to: '/provider/history', labelKey: 'serviceHistory', icon: FileBarChart2 },
+    { to: '/provider/reports', labelKey: 'reports', icon: FileBarChart2 },
+    { to: '/provider/treatment-reports', labelKey: 'treatmentReports', icon: ClipboardList },
     { to: '/provider/profile', labelKey: 'profile', icon: UserCheck },
   ],
   farmer: [

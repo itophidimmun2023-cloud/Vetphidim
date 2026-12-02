@@ -14,14 +14,17 @@ export default function ProviderDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingAvail, setUpdatingAvail] = useState(false);
+  const [error, setError] = useState('');
 
   const loadDashboard = useCallback(async () => {
     try {
       setLoading(true);
+      setError('');
       const res = await api.get('/dashboard/provider');
       setData(res.data);
-    } catch {
+    } catch (requestError) {
       setData(null);
+      setError(requestError.friendlyMessage || 'Failed to load your provider dashboard.');
     } finally {
       setLoading(false);
     }
@@ -51,14 +54,20 @@ export default function ProviderDashboard() {
       title="Technician Dashboard"
       breadcrumb="AI Service Provider / Overview"
       action={
-        <Link
-          to="/provider/record-service"
-          className="px-3.5 py-2 text-xs font-medium text-white bg-green-700 hover:bg-green-800 rounded-md whitespace-nowrap"
-        >
-          Log AI Service
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/provider/record-service" className="px-3.5 py-2 text-xs font-medium text-white bg-green-700 hover:bg-green-800 rounded-md whitespace-nowrap">
+            Log AI Service
+          </Link>
+          <Link to="/provider/treatment" className="px-3.5 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md whitespace-nowrap">
+            पशु उपचार
+          </Link>
+          <Link to="/provider/reports" className="px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-300 rounded-md whitespace-nowrap">
+            Reports
+          </Link>
+        </div>
       }
     >
+      {error && <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-800">{error}</div>}
       {/* Availability Control Bar */}
       {provider && (
         <div className="bg-white border border-slate-200 rounded-lg p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -93,7 +102,7 @@ export default function ProviderDashboard() {
       )}
 
       {/* Personal Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         <StatCard
           title="Today's Services"
           value={loading ? '—' : summary.todayServices}
@@ -121,6 +130,36 @@ export default function ProviderDashboard() {
           icon={CalendarClock}
           tone="amber"
         />
+        <StatCard
+          title="Animal Treatments"
+          value={loading ? '—' : summary.totalTreatments || 0}
+          subtitle={`${summary.todayTreatments || 0} completed today`}
+          icon={ClipboardList}
+          tone="sky"
+        />
+      </div>
+
+      <div className="mt-6 bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">Recent Animal Treatments</h2>
+          <Link to="/provider/treatment" className="text-xs font-medium text-teal-700 hover:underline">Record treatment</Link>
+        </div>
+        <div className="divide-y divide-slate-200">
+          {!data?.recentTreatments?.length ? (
+            <p className="p-6 text-xs text-slate-500 text-center">No treatment records logged yet.</p>
+          ) : data.recentTreatments.map((record) => (
+            <div key={record._id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">{record.farmerName} · Ward {record.farmerWard}</p>
+                <p className="text-xs text-slate-600 mt-0.5">{record.animalDetail} · {record.problem} · {record.treatment}</p>
+              </div>
+              <div className="text-right shrink-0">
+                <p className="text-xs font-mono-tabular text-slate-700">{record.treatmentId}</p>
+                <p className="text-[11px] text-slate-500 font-mono-tabular">{formatDate(record.serviceDate)}</p>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -181,7 +220,7 @@ export default function ProviderDashboard() {
                 <div key={s._id} className="p-4 flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
-                      {s.farmerName} — {s.animalType} ({s.animalTagNumber})
+                      {s.farmerName} — {({ Cow: 'गाई', Buffalo: 'भैंसी', Goat: 'बाख्रा', Other: 'बंगुर' })[s.animalType] || s.animalType} ({s.animalTagNumber})
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Semen: {s.semenBreed} · Ward {s.farmerWard}
